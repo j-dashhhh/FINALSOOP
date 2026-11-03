@@ -238,7 +238,7 @@ public class HospitalManagementGUI extends JFrame {
         title.setForeground(TEXT);
 
         JLabel admin = new JLabel(
-                "Administrator  ●"
+                "Online  ●"
         );
 
         admin.setForeground(BLUE);
