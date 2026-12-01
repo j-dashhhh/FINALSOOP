@@ -1,15 +1,86 @@
 
 import java.io.*;
+import java.nio.file.*;
 import java.util.ArrayList;
 
 public class Database {
 
-    private static final String PATIENT_FILE = "patients.txt";
-    private static final String DOCTOR_FILE = "doctors.txt";
-    private static final String APPOINTMENT_FILE = "appointments.txt";
+    private static final String DB_FOLDER = "database";
 
-    // Save records to text files
-    private static void saveRecord(String filename, String[] data) {
+    private static final String USER_FILE =
+            DB_FOLDER + "/users.txt";
+
+    private static final String PATIENT_FILE =
+            DB_FOLDER + "/patients.txt";
+
+    private static final String DOCTOR_FILE =
+            DB_FOLDER + "/doctors.txt";
+
+    private static final String APPOINTMENT_FILE =
+            DB_FOLDER + "/appointments.txt";
+
+    // Initialize database folder and files
+    public static void initialize() {
+
+        try {
+            Files.createDirectories(Paths.get(DB_FOLDER));
+
+            String[] files = {
+                    USER_FILE,
+                    PATIENT_FILE,
+                    DOCTOR_FILE,
+                    APPOINTMENT_FILE
+            };
+
+            for (String filename : files) {
+                File file = new File(filename);
+
+                if (!file.exists()) {
+                    file.createNewFile();
+                }
+            }
+
+            // Default admin account
+            if (getUsers().isEmpty()) {
+                addUser(new String[]{
+                        "admin", "admin123", "ADMIN"
+                });
+            }
+
+            // Default doctors
+            if (getDoctors().isEmpty()) {
+                addDoctor(new String[]{
+                        "D1",
+                        "Dr. Kelly Santos",
+                        "General Medicine",
+                        "Mon-Fri, 9:00 AM-5:00 PM"
+                });
+
+                addDoctor(new String[]{
+                        "D2",
+                        "Dr. Andrea Cruz",
+                        "Pediatrics",
+                        "Mon-Sat, 10:00 AM-4:00 PM"
+                });
+
+                addDoctor(new String[]{
+                        "D3",
+                        "Dr. Miguel Reyes",
+                        "Dentistry",
+                        "Tue-Sat, 9:00 AM-3:00 PM"
+                });
+            }
+
+        } catch (IOException e) {
+            throw new RuntimeException(
+                    "Database initialization failed: " + e.getMessage(), e
+            );
+        }
+    }
+
+    // Save a record
+    private static void saveRecord(
+            String filename, String[] data) {
 
         try (BufferedWriter writer = new BufferedWriter(
                 new FileWriter(filename, true))) {
@@ -18,89 +89,142 @@ public class Database {
             writer.newLine();
 
         } catch (IOException e) {
-            throw new RuntimeException("Error saving record: " + e.getMessage(), e);
+            throw new RuntimeException(
+                    "Error saving record: " + e.getMessage(), e
+            );
         }
     }
 
-    // Load records from text files
-    private static ArrayList<String[]> loadRecords(String filename) {
+    // Load records
+    private static ArrayList<String[]> loadRecords(
+            String filename, int expectedFields) {
 
         ArrayList<String[]> records = new ArrayList<>();
+
         File file = new File(filename);
 
         if (!file.exists()) {
             return records;
         }
 
-        try (BufferedReader reader = new BufferedReader(
-                new FileReader(file))) {
+        try (BufferedReader reader =
+                     new BufferedReader(new FileReader(file))) {
 
             String line;
 
             while ((line = reader.readLine()) != null) {
 
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
                 String[] data = line.split("\\|", -1);
 
-                if (!data[0].isEmpty()) {
+                if (data.length == expectedFields
+                        && !data[0].isEmpty()) {
                     records.add(data);
                 }
             }
 
         } catch (IOException e) {
-            throw new RuntimeException("Error loading records: " + e.getMessage(), e);
+            throw new RuntimeException(
+                    "Error loading records: " + e.getMessage(), e
+            );
         }
 
         return records;
     }
 
-    // Save patient
+    // Rewrite a file after deleting or updating records
+    private static void rewriteFile(
+            String filename, ArrayList<String[]> records) {
+
+        try (BufferedWriter writer = new BufferedWriter(
+                new FileWriter(filename))) {
+
+            for (String[] record : records) {
+                writer.write(String.join("|", record));
+                writer.newLine();
+            }
+
+        } catch (IOException e) {
+            throw new RuntimeException(
+                    "Error updating file: " + e.getMessage(), e
+            );
+        }
+    }
+
+    // USERS
+    public static void addUser(String[] user) {
+        saveRecord(USER_FILE, user);
+    }
+
+    public static ArrayList<String[]> getUsers() {
+        return loadRecords(USER_FILE, 3);
+    }
+
+    // PATIENTS
     public static void addPatient(String[] patient) {
         saveRecord(PATIENT_FILE, patient);
     }
 
-    // Save doctor
-    public static void addDoctor(String[] doctor) {
-        saveRecord(DOCTOR_FILE, doctor);
-    }
-
-    // Save appointment
-    public static void addAppointment(String[] appointment) {
-        saveRecord(APPOINTMENT_FILE, appointment);
-    }
-
-    // Get all patients
     public static ArrayList<String[]> getPatients() {
-        return loadRecords(PATIENT_FILE);
+        return loadRecords(PATIENT_FILE, 5);
     }
 
-    // Get all doctors
-    public static ArrayList<String[]> getDoctors() {
-        return loadRecords(DOCTOR_FILE);
-    }
-
-    // Get all appointments
-    public static ArrayList<String[]> getAppointments() {
-        return loadRecords(APPOINTMENT_FILE);
-    }
-
-    // Delete patient
     public static void deletePatient(String id) {
 
         ArrayList<String[]> patients = getPatients();
 
-        try (BufferedWriter writer = new BufferedWriter(
-                new FileWriter(PATIENT_FILE))) {
+        patients.removeIf(patient ->
+                patient[0].equals(id)
+        );
 
-            for (String[] patient : patients) {
+        rewriteFile(PATIENT_FILE, patients);
+    }
 
-                if (!patient[0].equals(id)) {
-                    writer.write(String.join("|", patient));
-                    writer.newLine();
-                }
+    // DOCTORS
+    public static void addDoctor(String[] doctor) {
+        saveRecord(DOCTOR_FILE, doctor);
+    }
+
+    public static ArrayList<String[]> getDoctors() {
+        return loadRecords(DOCTOR_FILE, 4);
+    }
+
+    public static void deleteDoctor(String id) {
+
+        ArrayList<String[]> doctors = getDoctors();
+
+        doctors.removeIf(doctor ->
+                doctor[0].equals(id)
+        );
+
+        rewriteFile(DOCTOR_FILE, doctors);
+    }
+
+    // APPOINTMENTS
+    public static void addAppointment(String[] appointment) {
+        saveRecord(APPOINTMENT_FILE, appointment);
+    }
+
+    public static ArrayList<String[]> getAppointments() {
+        return loadRecords(APPOINTMENT_FILE, 8);
+    }
+
+    public static void updateAppointmentStatus(
+            String id, String newStatus) {
+
+        ArrayList<String[]> appointments = getAppointments();
+
+        for (String[] appointment : appointments) {
+
+            if (appointment[0].equals(id)) {
+                appointment[7] = newStatus;
+                break;
             }
-
-        } catch (IOException e) {
-            throw new RuntimeException("Error deleting patient: " + e.getMessage(), e);
         }
+
+        rewriteFile(APPOINTMENT_FILE, appointments);
     }
 }
